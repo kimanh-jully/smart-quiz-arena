@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Học nhanh – Biến kiến thức thành câu hỏi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="progress" id="progress" hidden><div class="progress-bar" id="progressBar"></div></div>
+
+  <main class="container">
+    <header class="header">
+      <div class="header-top">
+        <div>
+          <h1>Học nhanh</h1>
+          <p class="muted">Dán kiến thức, nhận câu hỏi trắc nghiệm để tự kiểm tra.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="historyBtn" aria-expanded="false" aria-controls="history">Lịch sử (0)</button>
+      </div>
+    </header>
+
+    <section id="history" class="history" hidden aria-label="Bộ đề đã lưu">
+      <div class="history-head">Bộ đề đã lưu trên trình duyệt này</div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+
+    <!-- Khu vực nhập liệu -->
+    <section id="setup" class="stack">
+      <div class="field">
+        <div class="field-head">
+          <label for="sourceText">Nội dung cần học</label>
+          <button type="button" class="btn btn-ghost" id="sampleBtn">Nạp văn bản mẫu</button>
+        </div>
+        <textarea id="sourceText" rows="12" spellcheck="false"
+          placeholder="Dán kiến thức vào đây. Hỗ trợ tiếng Việt, tiếng Anh và ký hiệu toán học như x², √2, ≤, ∑, π."></textarea>
+        <div class="hint"><span id="charCount">0 từ</span></div>
+      </div>
+
+      <div class="row">
+        <div class="field grow">
+          <label for="apiKey">Gemini API Key <span class="muted">(không bắt buộc)</span></label>
+          <div class="input-group">
+            <input type="password" id="apiKey" autocomplete="off" spellcheck="false" placeholder="Để trống để dùng chế độ offline">
+            <button type="button" class="btn btn-ghost" id="toggleKey" aria-label="Hiện hoặc ẩn API Key">Hiện</button>
+          </div>
+          <div class="hint" id="modeHint">Chế độ offline: tạo câu hỏi điền khuyết ngay trên máy của bạn.</div>
+        </div>
+
+        <div class="field">
+          <label id="countLabel">Số câu hỏi</label>
+          <div class="segmented" role="radiogroup" aria-labelledby="countLabel" id="countGroup">
+            <button type="button" role="radio" aria-checked="false" data-count="5">5</button>
+            <button type="button" role="radio" aria-checked="true" data-count="10" class="active">10</button>
+            <button type="button" role="radio" aria-checked="false" data-count="15">15</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="notice" class="notice" role="alert" hidden>
+        <span id="noticeText"></span>
+        <button type="button" class="btn btn-ghost" id="noticeAction" hidden></button>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block" id="generateBtn">
+        <span class="spinner" hidden></span>
+        <span class="btn-label">Tạo câu hỏi</span>
+      </button>
+    </section>
+
+    <!-- Giao diện làm bài -->
+    <section id="quiz" class="stack" hidden>
+      <div class="quiz-meta">
+        <span id="quizCounter">Câu 1 / 10</span>
+        <span id="quizScore" class="muted">Đúng 0</span>
+      </div>
+
+      <h2 class="question" id="questionText"></h2>
+      <div class="options" id="options"></div>
+
+      <div class="explain" id="explain" hidden>
+        <div class="explain-title" id="explainTitle"></div>
+        <p id="explainText"></p>
+        <button type="button" class="btn btn-ghost" id="explainBtn" hidden>Xem giải thích</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="quitBtn">Thoát</button>
+        <button type="button" class="btn btn-primary" id="nextBtn" disabled>Câu tiếp theo</button>
+      </div>
+    </section>
+
+    <!-- Tổng kết -->
+    <section id="result" class="stack" hidden>
+      <div class="summary">
+        <div class="summary-score" id="resultScore">0/0</div>
+        <div class="summary-label" id="resultLabel"></div>
+        <div class="summary-bar"><div id="resultBar"></div></div>
+      </div>
+
+      <div class="summary-stats">
+        <div><strong id="statCorrect">0</strong><span class="muted">Câu đúng</span></div>
+        <div><strong id="statWrong">0</strong><span class="muted">Câu sai</span></div>
+        <div><strong id="statPercent">0%</strong><span class="muted">Chính xác</span></div>
+      </div>
+
+      <div id="reviewWrap" hidden>
+        <h3>Các câu cần ôn lại</h3>
+        <div id="reviewList" class="review-list"></div>
+      </div>
+
+      <div class="tools">
+        <button type="button" class="btn btn-ghost js-export">Xuất bộ đề (Copy Markdown/Text)</button>
+        <button type="button" class="btn btn-ghost js-save">Lưu bộ đề này</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="backBtn">Chọn chế độ</button>
+        <button type="button" class="btn btn-primary" id="retryBtn">Làm lại</button>
+      </div>
+    </section>
+
+    <!-- Chọn chế độ -->
+    <section id="mode" class="stack" hidden>
+      <div>
+        <h2 class="section-title">Chọn cách luyện tập</h2>
+        <p class="muted" id="modeInfo"></p>
+      </div>
+      <div class="mode-grid">
+        <button type="button" class="mode-card" id="modeStandard">
+          <strong>Luyện tập chuẩn</strong>
+          <span>Trả lời thong thả, báo đúng/sai ngay và xem giải thích sau mỗi câu.</span>
+        </button>
+        <button type="button" class="mode-card" id="modeGame">
+          <strong>Game Phản xạ (Combo)</strong>
+          <span>3 mạng ❤️, 15 giây mỗi câu, combo nhân điểm. Câu sai thành “điểm mù” và được hỏi lại.</span>
+        </button>
+      </div>
+      <div class="tools">
+        <button type="button" class="btn btn-ghost js-export">Xuất bộ đề (Copy Markdown/Text)</button>
+        <button type="button" class="btn btn-ghost js-save">Lưu bộ đề này</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="modeBack">Sửa nội dung</button>
+      </div>
+    </section>
+
+    <!-- Game phản xạ -->
+    <section id="game" class="stack game" hidden>
+      <div class="hud">
+        <div class="hearts" id="hearts" aria-label="Số mạng còn lại"></div>
+        <div class="combo" id="combo">Combo x1</div>
+        <div class="hud-score"><span class="muted">Điểm</span> <strong id="gameScore">0</strong></div>
+      </div>
+      <div class="timer" role="progressbar" aria-label="Thời gian còn lại"><div class="timer-bar" id="timerBar"></div></div>
+      <div class="quiz-meta">
+        <span id="gameCounter">Đã vượt qua 0 / 0</span>
+        <span class="badge" id="gameBlind" hidden>Điểm mù · hỏi lại</span>
+        <span class="muted" id="gameTime">15s</span>
+      </div>
+      <h2 class="question" id="gameQuestion"></h2>
+      <div class="options" id="gameOptions"></div>
+      <div class="explain" id="gameFeedback" hidden>
+        <div class="explain-title" id="gameFeedbackTitle"></div>
+        <p id="gameFeedbackText"></p>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="gameQuit">Thoát</button>
+      </div>
+      <div class="popup" id="popup" aria-hidden="true"></div>
+    </section>
+
+    <!-- Kết thúc game -->
+    <section id="gameResult" class="stack" hidden>
+      <div class="summary">
+        <div class="summary-score" id="grScore">0</div>
+        <div class="summary-label" id="grLabel"></div>
+      </div>
+      <div class="summary-stats">
+        <div><strong id="grCombo">x1</strong><span class="muted">Combo cao nhất</span></div>
+        <div><strong id="grAccuracy">0%</strong><span class="muted">Đúng ngay lần đầu</span></div>
+        <div><strong id="grMastered">0/0</strong><span class="muted">Đã vượt qua</span></div>
+      </div>
+      <div id="grReviewWrap" hidden>
+        <h3>Điểm mù: các câu bạn từng làm sai</h3>
+        <div id="grReviewList" class="review-list"></div>
+      </div>
+      <div class="tools">
+        <button type="button" class="btn btn-ghost js-export">Xuất bộ đề (Copy Markdown/Text)</button>
+        <button type="button" class="btn btn-ghost js-save">Lưu bộ đề này</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="grModeBtn">Chọn chế độ</button>
+        <button type="button" class="btn btn-primary" id="grRetryBtn">Chơi lại</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
